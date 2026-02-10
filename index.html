@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>生活韧性与抗压偏好探究</title>
+    <script src="https://cdn.jsdelivr.net/npm/vue@2.6.14/dist/vue.js"></script>
+    <style>
+        :root {
+            --theme-color: #8da48e;
+            --sub-color: #f7f3f0;
+            --text-main: #5a5a5a;
+        }
+
+        /* 纸张纹理叠加 */
+        body::before {
+            content: "";
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background-image: url("https://www.transparenttextures.com/patterns/asfalt-dark.png");
+            opacity: 0.05;
+            pointer-events: none;
+            z-index: 100;
+        }
+
+        @keyframes wiggle {
+            0%, 100% { transform: translate(0, 0) rotate(0deg); }
+            33% { transform: translate(1px, -1.5px) rotate(0.4deg); }
+            66% { transform: translate(-1px, 1px) rotate(-0.3deg); }
+        }
+        @keyframes flow { 0% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
+
+        body { background-color: #f7f3f0; color: var(--text-main); font-family: -apple-system, sans-serif; margin: 0; display: flex; justify-content: center; }
+
+        #app { width: 100%; max-width: 414px; min-height: 100vh; background: #fff; position: relative; box-shadow: 0 0 40px rgba(0,0,0,0.05); }
+
+        /* 题目卡片 */
+        .page-quiz { padding: 20px; box-sizing: border-box; min-height: 100vh; display: flex; flex-direction: column; justify-content: center; }
+        .question-card { background: #fff; border-radius: 24px; padding: 30px 20px; border: 2px solid #eee; box-shadow: 0 8px 25px rgba(0,0,0,0.02); }
+        .option-btn { display: block; width: 100%; padding: 16px; margin-bottom: 12px; border: 2px solid #f0ece3; border-radius: 18px; background: #fff; text-align: left; font-size: 0.95rem; color: #5a5a5a; transition: all 0.2s; -webkit-tap-highlight-color: transparent; }
+        .option-btn:active { transform: scale(0.98); border-color: var(--theme-color); }
+
+        /* 压力插曲 */
+        .stress-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(44, 62, 80, 0.98); color: #fff; z-index: 1000; display: flex; flex-direction: column; justify-content: center; padding: 40px; text-align: center; }
+
+        /* 结果页 */
+        .result-view { position: relative; animation: fadeIn 1s; }
+        .img-mask-container { width: 100%; height: 460px; overflow: hidden; -webkit-mask-image: linear-gradient(to bottom, black 0%, black 65%, transparent 100%); mask-image: linear-gradient(to bottom, black 65%, transparent 100%); }
+        .animal-img { width: 100%; height: 100%; object-fit: cover; animation: wiggle 4s infinite ease-in-out; }
+        .result-content { margin-top: -90px; padding: 0 30px 60px; position: relative; z-index: 10; text-align: center; }
+        .res-box { background: rgba(255,255,255,0.9); border-radius: 20px; padding: 18px; border: 1.5px solid var(--theme-color); margin: 20px 0; }
+        .res-bar-bg { height: 10px; background: #eee; border-radius: 5px; overflow: hidden; margin: 10px 0; }
+        .res-bar-fill { height: 100%; transition: width 1.5s, background-color 1.5s; position: relative; }
+        .res-bar-fill::after { content: ""; position: absolute; top:0; left:0; width:50px; height:100%; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent); animation: flow 2s infinite linear; }
+        .anchors-row { display: flex; justify-content: space-between; margin-top: 10px; }
+        .anchor-dot { width: 10px; height: 10px; border-radius: 50%; margin-bottom: 4px; transition: 0.8s; }
+        .anchor-item { display: flex; flex-direction: column; align-items: center; font-size: 0.65rem; color: #999; }
+        .dimmed { opacity: 0.3; }
+        .title-text { font-size: 1.8rem; color: var(--theme-color); font-weight: 800; margin-bottom: 5px; }
+        .cta-btn { background: var(--theme-color); color: white; border: none; padding: 18px; border-radius: 20px; width: 100%; font-size: 1.1rem; font-weight: bold; margin-top: 20px; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    </style>
+</head>
+<body>
+
+<div id="app">
+    <div v-if="!showResult" class="page-quiz">
+        <div class="question-card">
+            <div style="font-size: 0.8rem; color: #bbb; margin-bottom: 8px;">STEP {{ currentIndex + 1 }} / 17</div>
+            <div class="question-text">{{ questions[currentIndex].text }}</div>
+            <div style="margin-top: 25px;">
+                <button v-for="opt in questions[currentIndex].options" @click="handleAnswer(opt)" class="option-btn">
+                    {{ opt.text }}
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div v-if="showStress" class="stress-overlay" @click="showStress = false">
+        <h2 style="color: #f1c40f; font-size: 2.5rem;">🌪️</h2>
+        <h3 style="margin-top:0;">生活抛来一颗“变化球”</h3>
+        <p style="font-size: 1.05rem; line-height: 1.6;">假设环境进入“低速增长期”，<br>你的生活韧性能否扛住不确定的风浪？</p>
+        <p style="margin-top: 40px; opacity: 0.6; font-size: 0.8rem;">点击屏幕，带着这份真实继续...</p>
+    </div>
+
+    <div v-if="showResult" class="result-view" :style="themeStyles">
+        <div class="img-mask-container">
+            <img :src="currentTheme.img" class="animal-img">
+        </div>
+        <div class="result-content">
+            <div class="title-text">{{ currentTheme.title }}</div>
+            <div style="font-size: 0.8rem; color: #aaa; letter-spacing: 2px;">LIFE RESILIENCE REPORT</div>
+
+            <div class="res-box">
+                <div style="display: flex; justify-content: space-between; font-size: 0.85rem; font-weight: 600; color: var(--theme-color);">
+                    <span>生活韧性指数</span>
+                    <span>{{ resilienceLabel }}</span>
+                </div>
+                <div class="res-bar-bg">
+                    <div class="res-bar-fill" :style="{ width: resPercent + '%', backgroundColor: resColor }"></div>
+                </div>
+                <div class="anchors-row">
+                    <div v-for="(val, key) in dimensionScores" :key="key" class="anchor-item" :class="{ dimmed: val === 0 }">
+                        <div class="anchor-dot" :style="{ backgroundColor: val > 0 ? currentTheme.color : '#ccc' }"></div>
+                        <span>{{ dimNames[key] }}</span>
+                    </div>
+                </div>
+            </div>
+
+            <p style="color: #666; line-height: 1.8; text-align: justify; font-size: 0.95rem;">{{ resultInsight }}</p>
+            <button class="cta-btn" @click="showManual">激活我的专属确权计划</button>
+        </div>
+    </div>
+</div>
+
+<script>
+new Vue({
+    el: '#app',
+    data: {
+        currentIndex: 0,
+        showResult: false,
+        showStress: false,
+        resiliencePoints: 0,
+        scores: { leopard: 0, elephant: 0, squirrel: 0, swan: 0, turtle: 0 },
+        dimensionScores: { income: 0, responsibility: 0, safety: 0, dignity: 0 },
+        dimNames: { income: '收入替代', responsibility: '责任守护', safety: '资产止损', dignity: '尊严品质' },
+        familyPoints: 0,
+        userContext: 'single',
+        themes: {
+            leopard: { title: '独行的猎豹', color: '#e29494', bg: '#fdf3f3', img: 'https://cdn.discordapp.com/attachments/1470665469206855712/1470678279248678986/upscale_cec4db33-d314-4294-8889-1830291171f8_3.png' },
+            elephant: { title: '负重的巨象', color: '#94a7e2', bg: '#f3f5fd', img: 'https://media.discordapp.net/attachments/1470665469206855712/1470708036715806842/upscale_ebef4f8e-1c9e-459c-bf0b-803f128b6730_4.png' },
+            swan: { title: '优雅的天鹅', color: '#8da48e', bg: '#f5f7f5', img: 'https://media.discordapp.net/attachments/1470665469206855712/1470709152115593309/upscale_5a5f53f7-8c12-4487-b410-4c105805a0d3_1.png' },
+            turtle: { title: '隐居的陆龟', color: '#a394e2', bg: '#f6f3fd', img: 'https://media.discordapp.net/attachments/1470665469206855712/1470709684468973711/upscale_a435e76e-3e70-4095-b849-674d624d3555_2.png' },
+            squirrel: { title: '储粮的松鼠', color: '#d4a373', bg: '#fdfaf5', img: 'https://media.discordapp.net/attachments/1470665469206855712/1470709838412779581/upscale_36d79a1f-8d89-4864-80b4-60f02b02b91f_4.png' }
+        },
+        questions: [
+            { text: "账户里多出 2 万元“横财”，你的第一反应：", options: [
+                { text: "换个陈旧物件，提升生活质感", type: 'swan', dim: 'dignity' },
+                { text: "划入轻易不动用的账户，稳健储蓄", type: 'squirrel', dim: 'safety' },
+                { text: "投入理财账户，看看能否翻倍", type: 'leopard', dim: 'income' },
+                { text: "给在意的人买份礼物，或存入共用金", type: 'elephant', dim: 'responsibility', context: 'family' }
+            ]},
+            { text: "常用家电突然坏了，维修费要花掉一两周薪水：", options: [
+                { text: "只要修好就行，别影响生活节奏", type: 'leopard', res: 1 },
+                { text: "心疼，下个月要在别处省回来", type: 'squirrel', res: 0 },
+                { text: "换个更高品质的，让自己用着舒服", type: 'swan', res: 1 },
+                { text: "先凑合用着吧，以后再说", type: 'turtle' }
+            ]},
+            { text: "面对昂贵但非必需的“心动款”，下单理由是：", options: [
+                { text: "“这是对我阶段性努力的奖赏”", type: 'swan' },
+                { text: "“这东西耐用，以后能省不少钱”", type: 'squirrel' },
+                { text: "“它是提升形象或效率的自我投资”", type: 'leopard' },
+                { text: "“以后家人也能用，挺值的”", type: 'elephant', context: 'family' }
+            ]},
+            { text: "如果工作干得特别不顺心，你敢直接辞职的底气：", options: [
+                { text: "我有一身硬本事，不怕重新开始", type: 'leopard' },
+                { text: "存款够多，歇个半年也没压力", type: 'squirrel' },
+                { text: "有可靠的支持体系，不是一个人在战斗", type: 'elephant' },
+                { text: "先熬着吧，反正换工作也难", type: 'turtle' }
+            ]},
+            { text: "刚买一个月的手机碎屏了，维修费昂贵：", options: [
+                { text: "郁郁寡欢好几天，不断自责", res: 0 },
+                { text: "既然发生了就解决，不值得浪费情绪", res: 2 },
+                { text: "无所谓，裂了也能用，凑合着", type: 'turtle' },
+                { text: "找最好的官方售后，必须恢复如初", type: 'swan' }
+            ]},
+            { text: "如果身体预警要你彻底歇半年，你最愁：", options: [
+                { text: "职业位置被占，脱离了现有的圈子", type: 'leopard' },
+                { text: "医药费和生活费正在吃掉积蓄", type: 'squirrel' },
+                { text: "没人分担琐事，怕由于缺位让在乎的人担心", type: 'elephant', context: 'family' },
+                { text: "养病的样子太狼狈，不想让人看到", type: 'swan' }
+            ]},
+            { text: "偶尔想到“万一我顶不住了”，你会：", options: [
+                { text: "想了也没用，这种事只能看命", type: 'turtle' },
+                { text: "不敢深思，怕由于倒下而连累家人/他人", type: 'elephant', context: 'family' },
+                { text: "已经尽力留了一些防身资产", type: 'squirrel', res: 1 },
+                { text: "相信我建立的个人体系能支撑很久", type: 'leopard', res: 2 }
+            ]},
+            { text: "压力之下必须砍掉一项消费，你最先放弃：", options: [
+                { text: "那些精致的下午茶、鲜花或个人爱好", type: 'swan' },
+                { text: "计划了很久的大型旅行或聚会", type: 'elephant' },
+                { text: "已经坚持很久的自我进修课程", type: 'leopard' },
+                { text: "看心情，哪笔还没付就先砍哪笔", type: 'turtle' }
+            ]},
+            { text: "有个翻倍也可能赔一半的机会，现在的你会：", options: [
+                { text: "拿出一笔亏得起的钱试一把", type: 'leopard' },
+                { text: "坚决拒绝，守住手里的钱就是赢", type: 'squirrel' },
+                { text: "深入研究，看是否能作为长期依靠", type: 'elephant' },
+                { text: "如果不听起来不够体面，就不参与", type: 'swan' }
+            ]},
+            { text: "理财账户一周少了 5%，你的第一反应：", options: [
+                { text: "只要我不看，它就没少", res: 1 },
+                { text: "手心出汗，怀疑判断并想撤资", res: 0 },
+                { text: "计算亏损是否影响明年的重大计划", type: 'elephant', res: 1 },
+                { text: "觉得是市场噪音，不影响资产版图", type: 'leopard', res: 2 }
+            ]},
+            { text: "看到别人众筹看病，你会想：", options: [
+                { text: "这种方案太被动，我必须有更确定的自救方案", type: 'squirrel' },
+                { text: "生活确实无常，每个人都该为自己建避风港", type: 'elephant' },
+                { text: "这就是命，普通人真的很难抗拒风险", type: 'turtle' },
+                { text: "这种方式不够体面，不希望自己也这样", type: 'swan' }
+            ]},
+            { text: "想象中老了以后最舒服的状态：", options: [
+                { text: "依然在折腾喜欢的事，像年轻人一样", type: 'leopard' },
+                { text: "守着确定的收益，不看任何人脸色", type: 'squirrel' },
+                { text: "有可靠的朋友圈或支持体系，不孤单", type: 'elephant' },
+                { text: "住在高标准社区，享受专业有尊严的照顾", type: 'swan' }
+            ]},
+            { text: "你觉得一个人留给世界最好的“礼物”：", options: [
+                { text: "一段精彩纷呈、超越自我的个人历史", type: 'leopard' },
+                { text: "“我把自己照顾得很好”，不让他人担心", context: 'single' },
+                { text: "一笔实实在在、能让珍视的人受益的资产", context: 'family' },
+                { text: "曾优雅地生活过，留下了某种审美", type: 'swan' }
+            ]},
+            { text: "多花钱能换来更有尊严的治疗环境时：", options: [
+                { text: "尊严无价，再多钱也可以赚回来", type: 'swan' },
+                { text: "要权衡，要为以后人生留足余量", type: 'squirrel' },
+                { text: "如果能换回重返事业的机会，选体面", type: 'leopard' },
+                { text: "听医生的，或者看当时的存款剩多少", type: 'turtle' }
+            ]},
+            { text: "假如你中了大奖，最想换取的“能力”：", options: [
+                { text: "随时切换生活赛道的权利", type: 'leopard' },
+                { text: "哪怕倒下，也能维持生活水平的恒定力量", type: 'elephant' },
+                { text: "能够买断余生所有疾病风险的医疗特权", type: 'swan' },
+                { text: "一座永远不会枯竭的财富金矿", type: 'squirrel' }
+            ]},
+            { text: "财富自由后，你在城堡外修一道墙，挡住：", options: [
+                { text: "挡住“老去时的狼狈”", type: 'swan' },
+                { text: "挡住“突发的变故”，确保幸福不被打断", type: 'elephant' },
+                { text: "挡住“财富的流失”，确保安全感永存", type: 'squirrel' },
+                { text: "挡住“平庸的束缚”，确保永远有选择权", type: 'leopard' }
+            ]},
+            { text: "哪句话最能让你瞬间放松：", options: [
+                { text: "“我随时有底气重新开始。”", type: 'leopard' },
+                { text: "“我有独立资本，不依附也不拖累任何人。”", context: 'single' },
+                { text: "“我手里握着一张解决意外的‘万能钥匙’。”", type: 'squirrel' },
+                { text: "“无论发生什么，家人的生活都不会改变。”", context: 'family' }
+            ]}
+        ]
+    },
+    computed: {
+        winner() {
+            if (this.scores.turtle >= 4) return 'turtle';
+            let max = -1; let type = 'leopard';
+            for (let t in this.scores) { if (t !== 'turtle' && this.scores[t] > max) { max = this.scores[t]; type = t; } }
+            return type;
+        },
+        currentTheme() { return this.themes[this.winner]; },
+        themeStyles() { return { '--theme-color': this.currentTheme.color, '--sub-color': this.currentTheme.bg }; },
+        resPercent() { return Math.min((this.resiliencePoints / 25) * 100, 100); },
+        resColor() { const hue = 30 + (this.resPercent * 0.9); return `hsl(${hue}, 60%, 70%)`; },
+        resilienceLabel() {
+            if (this.resPercent < 35) return '🌱 萌芽级';
+            if (this.resPercent < 75) return '🌳 成长级';
+            return '城堡级 🏰';
+        },
+        resultInsight() {
+            const isSingle = this.userContext === 'single';
+            const map = {
+                leopard: "你对自由的热爱是生命最美的燃料。建立基础的缓冲，并不是要限制你的速度，而是为你修筑一条更平整的跑道，让你敢于去往更远的荒野。",
+                elephant: isSingle ? "你非常清醒，把自己当成最亲近的家人来守护。这种独立是最高的自律。" : "你的爱像月光一样温柔地覆盖着你在意的人。试着把这份爱‘确权化’，会让你的肩膀真正松弛下来。",
+                squirrel: "每一颗攒下的‘松果’都见证了努力。给存钱罐加一个‘防护罩’，当你不再需要为意外留后路，现在的每一份积累都会变成真正的快乐。",
+                swan: "你对体面生活的坚持，是平庸现实中的一道光。这种优雅值得被长久地保护。建立一套防御系统，是为了让你的格调成为一种‘永恒态’。",
+                turtle: "慢一点也没关系，你的节奏本身就是一种美。既然看见了漏洞，不如用最简单的方式给你的自由加个锁，让安稳像空气一样自然存在。"
+            };
+            return map[this.winner];
+        }
+    },
+    methods: {
+        handleAnswer(opt) {
+            if (opt.type) this.scores[opt.type]++;
+            if (opt.dim) this.dimensionScores[opt.dim]++;
+            if (opt.res) this.resiliencePoints += opt.res;
+            if (opt.context) {
+                if (opt.context === 'family') this.familyPoints++;
+                if (opt.context === 'single') this.familyPoints--;
+            }
+            if (this.currentIndex === 6) this.showStress = true;
+            if (this.currentIndex < this.questions.length - 1) {
+                this.currentIndex++;
+            } else {
+                this.userContext = this.familyPoints >= 0 ? 'family' : 'single';
+                this.showResult = true;
+                window.scrollTo(0, 0);
+            }
+        },
+        showManual() { alert("跳转至确权计划激活页面...\n(此处可连接您的咨询二维码或落地页)"); }
+    }
+});
+</script>
+</body>
+</html>
